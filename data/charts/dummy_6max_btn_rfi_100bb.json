@@ -1,0 +1,19 @@
+{
+  "game": "NLHE",
+  "players": 6,
+  "stack_bucket_bb": 100,
+  "spot_type": "RFI",
+  "hero_position": "BTN",
+  "villain_position": null,
+  "facing_action": null,
+  "actions": ["fold", "raise_3bb"],
+  "strategy": {
+    "AA": {"raise_3bb": 1.0},
+    "A5s": {"raise_3bb": 0.9, "fold": 0.1},
+    "KQo": {"raise_3bb": 0.65, "fold": 0.35},
+    "72o": {"fold": 1.0}
+  },
+  "open_size_bb": 3.0,
+  "sizing_rule": "BTN_RFI_FIXED_3BB",
+  "number_of_cold_callers": 0
+}
