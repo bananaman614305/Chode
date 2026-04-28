@@ -1,25 +1,37 @@
 import json
 
 from preflop_engine.chart_schema import STACK_BUCKETS_BB, VALID_POSITIONS_BY_PLAYERS, PreflopChart
+from preflop_engine.sizing import rfi_open_size_bb as canonical_rfi_open_size_bb
+from preflop_engine.sizing import squeeze_size_bb as canonical_squeeze_size_bb
 from scripts.generate_dummy_charts import (
     build_dummy_chart,
     chart_filename,
     generate_rfi_charts,
     main,
-    rfi_open_size_bb,
     write_dummy_chart,
 )
 
 
-def test_rfi_open_size_bb_button_small_blind_positions():
-    assert rfi_open_size_bb("BTN") == 3.0
-    assert rfi_open_size_bb("SB") == 3.0
-    assert rfi_open_size_bb("SB_BTN") == 3.0
+def test_build_dummy_chart_rfi_btn_sb_sb_btn_use_3bb_open_size():
+    for players, position in ((6, "BTN"), (6, "SB"), (2, "SB_BTN")):
+        chart = build_dummy_chart(
+            players=players,
+            stack_bucket_bb=100,
+            spot_type="RFI",
+            hero_position=position,
+        )
+        assert chart["open_size_bb"] == canonical_rfi_open_size_bb(position) == 3.0
 
 
-def test_rfi_open_size_bb_non_button_positions():
-    assert rfi_open_size_bb("CO") == 2.5
-    assert rfi_open_size_bb("UTG") == 2.5
+def test_build_dummy_chart_rfi_co_utg_use_2_5bb_open_size():
+    for players, position in ((6, "CO"), (8, "UTG")):
+        chart = build_dummy_chart(
+            players=players,
+            stack_bucket_bb=100,
+            spot_type="RFI",
+            hero_position=position,
+        )
+        assert chart["open_size_bb"] == canonical_rfi_open_size_bb(position) == 2.5
 
 
 def test_build_dummy_chart_valid_rfi_btn_6max_100bb():
@@ -57,7 +69,7 @@ def test_build_dummy_chart_valid_squeeze_with_one_cold_caller():
         number_of_cold_callers=1,
     )
     parsed = PreflopChart(**chart)
-    assert parsed.squeeze_size_bb == 12.5
+    assert parsed.squeeze_size_bb == canonical_squeeze_size_bb(2.5, 1, False) == 12.5
 
 
 def test_chart_filename_is_deterministic_and_json_suffix():

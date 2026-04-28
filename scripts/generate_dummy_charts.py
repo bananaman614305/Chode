@@ -17,6 +17,13 @@ from preflop_engine.chart_schema import (
     VALID_POSITIONS_BY_PLAYERS,
     PreflopChart,
 )
+from preflop_engine.sizing import (
+    four_bet_size_bb,
+    rfi_open_size_bb,
+    sizing_rule_name,
+    squeeze_size_bb,
+    three_bet_size_bb,
+)
 
 DEFAULT_DUMMY_STRATEGY = {
     "AA": {"raise": 1.0},
@@ -62,13 +69,6 @@ RAISE_EQUIVALENT_ACTION: dict[str, str] = {
     "COLD_4BET": "cold_four_bet",
     "JAM_CALL": "call",
 }
-
-
-def rfi_open_size_bb(position: str) -> float:
-    """Return a simple default RFI open size by position."""
-    return 3.0 if position in {"BTN", "SB", "SB_BTN"} else 2.5
-
-
 def _map_strategy_for_actions(spot_type: str, actions: list[str]) -> dict[str, dict[str, float]]:
     mapped_raise_action = RAISE_EQUIVALENT_ACTION[spot_type]
     strategy: dict[str, dict[str, float]] = {}
@@ -102,24 +102,42 @@ def build_dummy_chart(
 ) -> dict[str, Any]:
     """Build and validate a dummy chart payload compatible with PreflopChart."""
     actions = ACTIONS_BY_SPOT_TYPE[spot_type]
-    three_bet_size_bb = 9.0 if in_position is True else 12.0 if in_position is False else None
 
-    if in_position is True and three_bet_size_bb is not None:
-        four_bet_size_bb = 2.3 * three_bet_size_bb
-    elif in_position is False and three_bet_size_bb is not None:
-        four_bet_size_bb = 2.8 * three_bet_size_bb
-    else:
-        four_bet_size_bb = None
+    open_size = rfi_open_size_bb(hero_position) if spot_type == "RFI" else None
 
-    if spot_type == "SQUEEZE":
-        if in_position is True:
-            squeeze_size_bb = (3 + number_of_cold_callers) * 2.5
-        elif in_position is False:
-            squeeze_size_bb = (4 + number_of_cold_callers) * 2.5
-        else:
-            squeeze_size_bb = None
+    if in_position is None:
+        three_bet_size = None
     else:
-        squeeze_size_bb = None
+        three_bet_size = three_bet_size_bb(in_position)
+
+    if spot_type == "SQUEEZE" and in_position is not None and number_of_cold_callers > 0:
+        squeeze_size = squeeze_size_bb(
+            original_open_size_bb=2.5,
+            number_of_cold_callers=number_of_cold_callers,
+            in_position=in_position,
+        )
+    else:
+        squeeze_size = None
+
+    if in_position is not None and three_bet_size is not None:
+        four_bet_size = four_bet_size_bb(three_bet_size, in_position)
+    else:
+        four_bet_size = None
+
+    if spot_type == "RFI":
+        sizing_rule = sizing_rule_name("RFI", position=hero_position)
+    elif spot_type in {"FACING_RFI", "BLIND_DEFENSE", "SB_VS_BB", "COLD_4BET"} and in_position is not None:
+        sizing_rule = sizing_rule_name("THREE_BET", in_position=in_position)
+    elif spot_type == "SQUEEZE" and in_position is not None and number_of_cold_callers > 0:
+        sizing_rule = sizing_rule_name(
+            "SQUEEZE",
+            in_position=in_position,
+            number_of_cold_callers=number_of_cold_callers,
+        )
+    elif spot_type in {"FACING_3BET", "FACING_4BET"} and in_position is not None:
+        sizing_rule = sizing_rule_name("FOUR_BET", in_position=in_position)
+    else:
+        sizing_rule = "dummy placeholder sizing for coverage tests only"
 
     chart_dict: dict[str, Any] = {
         "game": "NLHE",
@@ -131,13 +149,11 @@ def build_dummy_chart(
         "facing_action": FACING_ACTION_BY_SPOT_TYPE[spot_type],
         "actions": actions,
         "strategy": _map_strategy_for_actions(spot_type, actions),
-        "open_size_bb": rfi_open_size_bb(hero_position) if spot_type == "RFI" else None,
-        "three_bet_size_bb": three_bet_size_bb,
-        "four_bet_size_bb": four_bet_size_bb,
-        "squeeze_size_bb": squeeze_size_bb,
-        "sizing_rule": (
-            "dummy placeholder sizing for coverage tests only"
-        ),
+        "open_size_bb": open_size,
+        "three_bet_size_bb": three_bet_size,
+        "four_bet_size_bb": four_bet_size,
+        "squeeze_size_bb": squeeze_size,
+        "sizing_rule": sizing_rule,
         "in_position": in_position,
         "number_of_cold_callers": number_of_cold_callers,
     }
